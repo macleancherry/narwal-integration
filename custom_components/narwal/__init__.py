@@ -43,6 +43,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NarwalConfigEntry) -> bo
     try:
         await coordinator.async_setup()
     except NarwalConnectionError as err:
+        # HA retries setup later with a new coordinator; don't leave this one's
+        # MQTT client running in the background.
+        await coordinator.async_shutdown()
         raise ConfigEntryNotReady(f"Cannot connect to Narwal MQTT: {err}") from err
 
     entry.runtime_data = coordinator

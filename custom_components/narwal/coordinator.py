@@ -250,8 +250,11 @@ class NarwalCoordinator(DataUpdateCoordinator[NarwalState]):
         )
         try:
             await self._reauth()
-            if self.client.connected:
-                await self.client.disconnect()
+            # Always tear the old client down. After a token expiry the broker has
+            # already dropped us, so `connected` is False, but paho's loop thread is
+            # still auto-reconnecting with the expired token. Skipping disconnect()
+            # here left one zombie client behind per refresh.
+            await self.client.disconnect()
             await self.client.connect()
             self.client.on_state_update = self._on_state_update
             self._consecutive_failures = 0

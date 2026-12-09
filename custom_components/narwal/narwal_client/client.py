@@ -195,11 +195,21 @@ class NarwalClient:
         self._loop = asyncio.get_running_loop()
         self._connected.clear()
 
+        # Never run two paho clients at once: stop any previous one first.
+        await self.disconnect()
+
         def _connect_blocking() -> None:
             self._setup_mqtt_client()
             if not self._connected.wait(timeout=15.0):
-                if self._client:
-                    self._client.loop_stop()
+                client = self._client
+                self._client = None
+                if client:
+                    client.on_connect = None
+                    client.on_message = None
+                    client.on_disconnect = None
+                    client.on_subscribe = None
+                    client.on_log = None
+                    self._stop_mqtt_client(client)
                 raise NarwalConnectionError("MQTT connection timed out")
 
         await self._loop.run_in_executor(None, _connect_blocking)
